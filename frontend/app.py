@@ -73,6 +73,28 @@ with col2:
 st.subheader("원본 데이터")
 st.dataframe(df)
 
+st.subheader("내 기록 조회")
+lookup_name = st.text_input("조회할 이름")
+if st.button("내 기록 보기"):
+    if not lookup_name:
+        st.warning("이름을 입력해주세요")
+    else:
+        try:
+            lookup_response = requests.get(f"{BACKEND_URL}/records/user/{lookup_name}", timeout=5)
+        except requests.exceptions.RequestException:
+            st.error("백엔드에 연결할 수 없습니다. 터미널 1에서 백엔드가 켜져 있는지 확인하세요.")
+        else:
+            lookup_data = lookup_response.json()
+            if lookup_data["count"] == 0:
+                st.info(f"'{lookup_name}' 이름으로 남긴 기록이 없습니다.")
+            else:
+                metric_col1, metric_col2 = st.columns(2)
+                with metric_col1:
+                    st.metric("내 기록 수", lookup_data["count"])
+                with metric_col2:
+                    st.metric("평균 만족도", lookup_data["avg_score"])
+                st.dataframe(pd.DataFrame(lookup_data["records"]))
+
 st.subheader("전체 기록")
 try:
     records_response = requests.get(f"{BACKEND_URL}/records", timeout=5)
