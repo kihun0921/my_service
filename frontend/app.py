@@ -103,16 +103,41 @@ if st.button("내 기록 보기"):
         except requests.exceptions.RequestException:
             st.error("백엔드에 연결할 수 없습니다. 터미널 1에서 백엔드가 켜져 있는지 확인하세요.")
         else:
-            lookup_data = lookup_response.json()
-            if lookup_data["count"] == 0:
-                st.info(f"'{lookup_name}' 이름으로 남긴 기록이 없습니다.")
+            st.session_state["lookup_data"] = lookup_response.json()
+
+lookup_data = st.session_state.get("lookup_data")
+if lookup_data:
+    if lookup_data["count"] == 0:
+        st.info(f"'{lookup_data['user_name']}' 이름으로 남긴 기록이 없습니다.")
+    else:
+        metric_col1, metric_col2 = st.columns(2)
+        with metric_col1:
+            st.metric("내 기록 수", lookup_data["count"])
+        with metric_col2:
+            st.metric("평균 만족도", lookup_data["avg_score"])
+        st.dataframe(pd.DataFrame(lookup_data["records"]))
+
+        delete_options = {
+            f"{r['id']} · {r['region']} · {r['score']} · {r['memo']}": r["id"]
+            for r in lookup_data["records"]
+        }
+        selected_label = st.selectbox("삭제할 기록 선택", list(delete_options.keys()))
+        if st.button("선택한 기록 삭제"):
+            delete_id = delete_options[selected_label]
+            try:
+                delete_response = requests.delete(f"{BACKEND_URL}/records/{delete_id}", timeout=5)
+            except requests.exceptions.RequestException:
+                st.error("백엔드에 연결할 수 없습니다. 터미널 1에서 백엔드가 켜져 있는지 확인하세요.")
             else:
-                metric_col1, metric_col2 = st.columns(2)
-                with metric_col1:
-                    st.metric("내 기록 수", lookup_data["count"])
-                with metric_col2:
-                    st.metric("평균 만족도", lookup_data["avg_score"])
-                st.dataframe(pd.DataFrame(lookup_data["records"]))
+                if delete_response.status_code == 200:
+                    st.success("삭제했습니다")
+                    refreshed = requests.get(
+                        f"{BACKEND_URL}/records/user/{lookup_data['user_name']}", timeout=5
+                    )
+                    st.session_state["lookup_data"] = refreshed.json()
+                    st.rerun()
+                else:
+                    st.error(delete_response.json().get("detail"))
 
 st.subheader("전체 기록")
 try:

@@ -122,6 +122,30 @@ def get_stats():
     }
 
 
+@app.delete("/records/{record_id}")
+def delete_record(record_id: str):
+    records = []
+    if DATA_FILE.exists():
+        with open(DATA_FILE, "r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if line:
+                    records.append(json.loads(line))
+
+    remaining = [r for r in records if r["id"] != record_id]
+
+    if len(remaining) == len(records):
+        raise HTTPException(status_code=404, detail="record not found")
+
+    tmp_file = DATA_FILE.with_suffix(".tmp")
+    with open(tmp_file, "w", encoding="utf-8") as f:
+        for r in remaining:
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    tmp_file.replace(DATA_FILE)
+
+    return {"deleted": record_id}
+
+
 @app.get("/records/user/{user_name}")
 def get_records_by_user(user_name: str):
     records = []
