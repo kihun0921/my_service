@@ -27,10 +27,24 @@ if submitted:
     if not record_name:
         st.warning("이름을 입력해주세요")
     else:
-        st.success(
-            f"이름: {record_name} / 지역: {record_city} / "
-            f"만족도: {record_satisfaction} / 메모: {record_memo}"
-        )
+        try:
+            response = requests.post(
+                f"{BACKEND_URL}/records",
+                json={
+                    "user_name": record_name,
+                    "region": record_city,
+                    "score": record_satisfaction,
+                    "memo": record_memo,
+                },
+                timeout=5,
+            )
+        except requests.exceptions.RequestException:
+            st.error("백엔드에 연결할 수 없습니다. 터미널 1에서 백엔드가 켜져 있는지 확인하세요.")
+        else:
+            if response.status_code == 201:
+                st.success(f"저장 완료! (id: {response.json()['id']})")
+            else:
+                st.error(response.json().get("detail"))
 
 city = st.selectbox("지역 선택", list(locations.keys()))
 n_points = st.slider("랜덤 포인트 개수", 10, 200, 50)
@@ -58,3 +72,15 @@ with col2:
 
 st.subheader("원본 데이터")
 st.dataframe(df)
+
+st.subheader("전체 기록")
+try:
+    records_response = requests.get(f"{BACKEND_URL}/records", timeout=5)
+except requests.exceptions.RequestException:
+    st.error("백엔드에 연결할 수 없습니다. 터미널 1에서 백엔드가 켜져 있는지 확인하세요.")
+else:
+    records_data = records_response.json()
+    if records_data["count"] == 0:
+        st.info("아직 기록이 없습니다. 위에서 첫 기록을 남겨보세요.")
+    else:
+        st.dataframe(pd.DataFrame(records_data["records"]))
